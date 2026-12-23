@@ -20,10 +20,11 @@
 <body>
 <a class="skip" href="#contact">Skip to contact</a>
 <canvas id="film" aria-hidden="true"></canvas>
+<canvas id="hall3d" aria-hidden="true"></canvas>
 
 <header id="bar">
   <a href="#top" class="name">Waheed Chitapure</a>
-  <nav aria-label="Main"><a href="#search">Work</a><a href="#skills">Skills</a><a href="#contact">Contact</a><a class="btn" href="waheed-resume.pdf" download>Download CV</a></nav>
+  <nav aria-label="Main"><a href="#search">Work</a><a href="#skills">Skills</a><a href="#contact">Contact</a><button id="snd" aria-pressed="false">Sound off</button><a class="btn" href="waheed-resume.pdf" download>Download CV</a></nav>
 </header>
 
 <div id="live" aria-hidden="true">
@@ -56,41 +57,23 @@
   </div></div>
 </section>
 
-<section id="agent" class="solid">
-  <div class="pin">
-    <div class="steps">
-      <h2>One brief in, one live page out</h2>
-      <ol><li><b>Read the brief</b><span>The agent takes the audience, the offer and the form fields.</span></li><li><b>Build the page and the email</b><span>Layout, picture and copy go together in one pass.</span></li><li><b>Connect the form</b><span>Every lead is saved to the backend without manual steps.</span></li><li><b>Publish</b><span>It uploads to the server and hands back the live link.</span></li></ol>
-    </div>
-    <div class="scene" aria-hidden="true"><div class="rig">
-      <div class="ly l0"></div>
-      <div class="ly l1"><i></i></div>
-      <div class="ly l2"><strong>Protect the cloud your team already uses</strong><p>What 500 IT leaders changed after their first breach.</p></div>
-      <div class="ly l3"><b>Get the report</b><u>Work email</u><u>Company</u><label><s></s>I agree to be contacted</label><em>Send me the report</em></div>
-      <div class="ly l4"><span>Live</span> campaign.example/cloud</div>
-    </div></div>
-  </div>
+<section id="hall" aria-label="Projects">
+  <div class="hcap" data-from=".235" data-to=".385"><h2>One brief in, one live page out</h2><p>I built an agent that reads a campaign brief, makes the landing page and the email, connects the form and puts it all online. It hands back the live link.</p></div>
+  <div class="hcap" id="dash" data-from=".475" data-to=".615"><h2>Three platforms, one honest chart</h2><p>Every lead from every page ends up here. Switch a platform off, change the measure, or point at a month. This is sample data.</p>
+    <div class="ctl"><div role="group" aria-label="Platforms" id="plat"></div><div role="group" aria-label="Measure" id="meas"></div></div></div>
+  <div class="hcap" data-from=".70" data-to=".775"><h2>Lead IQ</h2><p>A lead portal in React with a Node.js and SQL backend. Agents, team leads and quality each get their own screens, with bulk upload and Excel export.</p></div>
+  <div class="hcap" data-from=".80" data-to=".865"><h2>Company CRM</h2><p>One place for the team’s daily work, with attendance built in: punch in, break timer, half-day rules and monthly reports.</p></div>
+  <div class="hcap" data-from=".89" data-to=".955"><h2>Lead automation agent</h2><p>Reads a brief, finds and filters contacts, checks their emails and prepares the lead file. In progress, and tested only on small dry runs so far.</p></div>
+  <div id="labels" aria-hidden="true"></div>
 </section>
 
-<section id="dash" class="solid">
-  <div class="wrap"><div class="dash-h"><h2>Three platforms, one honest chart</h2><p>Switch a platform off or change the measure. This is sample data, but it works the same way as the real one.</p></div>
-  <div class="ctl"><div role="group" aria-label="Platforms" id="plat"></div><div role="group" aria-label="Measure" id="meas"></div></div>
-  <div class="plot"><canvas id="chart" role="img" aria-label="Line chart of campaign results for six months"></canvas><div id="tip" hidden></div></div></div>
-</section>
-
-<section id="more" class="solid"><div class="wrap"><h2>Also on my desk</h2>
-  <details open><summary>Lead IQ</summary><p>A lead generation portal in React with a Node.js and SQL backend. Forms, filters, bulk upload and Excel export, with separate screens for agents, team leads and quality.</p></details>
-  <details><summary>Company CRM</summary><p>One place for the team’s daily work, with attendance built in: punch in, punch out, a break timer, half-day rules and monthly reports.</p></details>
-  <details><summary>Lead automation agent</summary><p>Reads a campaign brief, finds and filters contacts, checks their emails and prepares the lead file. Still in progress, and so far tested only on small dry runs.</p></details>
-</div></section>
-
-<section id="skills" class="solid"><div class="wrap sk">
+<section id="skills" class="over"><div class="wrap sk">
   <p class="lead">I’m strongest in <b>HTML, CSS, JavaScript, responsive design, landing pages</b> and <b>HTML email</b>.</p>
   <p class="lead">I’m comfortable with <b>React, GSAP, Mailchimp, Benchmark, Brevo, hosting</b> and <b>domains</b>.</p>
   <p class="lead">I know the basics of <b>Node.js, PHP</b> and <b>SQL</b>, and I’m learning <b>TypeScript</b> and how to build <b>AI agents</b>.</p>
 </div></section>
 
-<section id="me" class="solid"><div class="wrap me"><img src="assets/waheed.webp" alt="Waheed at the office" loading="lazy"><div><h2>Hello, I’m Waheed</h2><p>I’m a UI developer at Pangea Global Services in Pune, where I’ve worked since June 2022. I like turning a rough idea into something people can click the same day.</p><p>The studio you walked through is an AI-generated film that follows your scroll frame by frame. The rain, the light and the working screens are code, drawn live in your browser.</p></div></div></section>
+<section id="me" class="over"><div class="wrap me"><img src="assets/waheed.webp" alt="Waheed at the office" loading="lazy"><div><h2>Hello, I’m Waheed</h2><p>I’m a UI developer at Pangea Global Services in Pune, where I’ve worked since June 2022. I like turning a rough idea into something people can click the same day.</p><p>The studio you walked through is an AI-generated film that follows your scroll frame by frame. The hall behind the monitor is real-time 3D, and the rain, the light and the working screens are code running in your browser.</p></div></div></section>
 
 <section id="contact"><div class="out"><h2>Still raining.<br>Stay and talk?</h2><p>I’m open to React and front-end roles.</p><div class="acts"><a class="btn" href="mailto:wchitapure@gmail.com">Email me</a><a class="btn ghost" href="waheed-resume.pdf" download>Download CV</a><a href="https://www.linkedin.com/in/waheedchitapure/" target="_blank" rel="noopener">LinkedIn</a><a href="https://github.com/waheedchitapure" target="_blank" rel="noopener">GitHub</a></div></div></section>
 </main>

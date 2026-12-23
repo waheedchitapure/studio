@@ -1,3 +1,4 @@
+import { createHall } from './hall.js';
 import { createStage, FW, FH, LAST } from './stage.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -15,17 +16,19 @@ const pinTo = (el, w, h, q) => { const [x0, y0, x1, y1, x2, y2, x3, y3] = q, dx1
   el.style.transform = `matrix3d(${[(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + i * x3) / h, (y3 - y0 + i * y3) / h, 0, i / h, 0, 0, 1, 0, x0, y0, 0, 1].map(v => +v.toFixed(8)).join()})`; };
 
 const canvas = $('#film'); let stage = null; try { stage = createStage(canvas, { small, calm }); } catch (e) { console.error(e); }
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage = null; }); canvas.addEventListener('webglcontextrestored', () => { stage = createStage(canvas, { small, calm }); measure(); });   // recover if the graphics card resets
 const scr = { A: [$('#scrA'), 620, 900, 156], B: [$('#scrB'), 620, 900, 158], P: [$('#art1'), 950, 600, 190], R: [$('#art2'), 950, 600, 190] };
-const desk = $('#desk'), walk = $('#top'), inside = $('#search'), contact = $('#contact'), agent = $('#agent'), caps = $$('.cap').map(el => ({ el, a: +el.dataset.from, b: +el.dataset.to }));
+const desk = $('#desk'), walk = $('#top'), inside = $('#search'), contact = $('#contact'), hallEl = $('#hall'), hallCv = $('#hall3d'), caps = $$('.cap').map(el => ({ el, a: +el.dataset.from, b: +el.dataset.to }));
+let hall = null, HQ = small ? 1 : .9; const hcaps = $$('.hcap').map(el => ({ el, a: +el.dataset.from, b: +el.dataset.to }));
 let vw, vh, V = {}, top = {}, Q = clamp(devicePixelRatio, .75, small ? 1.5 : 1.25);
 const gpu = (() => { try { const g = canvas.getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch { return ''; } })();
 if (/Intel|Mali|Adreno [3-5]/i.test(gpu)) Q = Math.min(Q, 1);
 // The name always fills the width exactly
 function fitName() { const e = $('.hero h1'); if (innerWidth < 821) { e.style.fontSize = ''; return; } const w = e.style.getPropertyValue('--w'); e.style.fontSize = '100px'; e.style.setProperty('--w', '118%'); e.style.width = 'max-content'; const k = e.offsetWidth; e.style.width = ''; e.style.setProperty('--w', w); e.style.fontSize = Math.min((document.documentElement.clientWidth - 2 * parseFloat(getComputedStyle(e.parentNode).left)) / k * 99, innerHeight * .34) + 'px'; }
-function measure() { fitName(); vw = document.documentElement.clientWidth; vh = innerHeight; const y = scrollY, t = e => e.getBoundingClientRect().top + y; top = { inside: t(inside), agent: t(agent), agentH: agent.offsetHeight, contact: t(contact), contactH: contact.offsetHeight }; V.w = Math.max(vw, vh * 1.75); V.h = Math.max(vh, vw / 1.75); desk.style.width = V.w + 'px'; desk.style.height = V.h + 'px'; stage?.resize(vw, vh, Q); chart?.size(); }
+function measure() { fitName(); vw = document.documentElement.clientWidth; vh = innerHeight; const y = scrollY, t = e => e.getBoundingClientRect().top + y; top = { inside: t(inside), hall: t(hallEl), skills: t($('#skills')), contact: t(contact), contactH: contact.offsetHeight }; V.w = Math.max(vw, vh * 1.75); V.h = Math.max(vh, vw / 1.75); desk.style.width = V.w + 'px'; desk.style.height = V.h + 'px'; stage?.resize(vw, vh, Q); hall?.resize(vw, vh, Math.min(HQ, devicePixelRatio)); }
 
 const lenis = !calm && window.Lenis ? new Lenis({ lerp: .085, wheelMultiplier: .9 }) : null;
-$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const id = a.getAttribute('href'), y = id === '#top' ? 0 : id === '#contact' ? top.contact + top.contactH - vh : id === '#search' ? top.inside : $(id).getBoundingClientRect().top + scrollY; e.preventDefault(); lenis ? lenis.scrollTo(y, { duration: id === '#search' && scrollY < top.inside * .8 ? 5 : 1.6, lock: false }) : scrollTo(0, y); history.replaceState(null, '', id); }));
+$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const id = a.getAttribute('href'), y = id === '#top' ? 0 : id === '#contact' ? top.contact + top.contactH - vh : id === '#search' ? top.inside + 2 : $(id).getBoundingClientRect().top + scrollY; e.preventDefault(); lenis ? lenis.scrollTo(y, { duration: id === '#search' && scrollY < top.inside * .8 ? 5 : 1.6, lock: false }) : scrollTo(0, y); history.replaceState(null, '', id); }));
 let mx = 0, my = 0, tx = 0, ty = 0; addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { tx = e.clientX / vw * 2 - 1; ty = e.clientY / vh * 2 - 1; } }, { passive: true });
 
 let frame = 0, T = 0, born = 0, flash = 0, nextFlash = 5, shown = false; const S = { mx: 0, my: 0 };
@@ -33,7 +36,7 @@ function lights(t) { if (calm) return 1; if (t < .5) return 0; if (t < .58) retu
 function tick(dt) {
   T += dt; const y = scrollY, end = y >= top.contact - vh, goal = end ? mix(118, 3, ss(0, 1, (y - top.contact + vh * .4) / (top.contactH - vh * .6))) : table(WALK, clamp(y / top.inside));
   if (end !== tick.end) { frame = goal; tick.end = end; } frame = calm ? goal : frame + (goal - frame) * (1 - Math.exp(-11 * dt));
-  const f = frame, hidden = !end && y > top.inside + 2;
+  const f = frame, into = (y - top.inside) / vh, hidden = into > .02;
   mx += (tx - mx) * (1 - Math.exp(-5 * dt)); my += (ty - my) * (1 - Math.exp(-5 * dt));
   const s = Math.max(vw / FW, vh / FH) * 1.03, narrow = vw / vh < 1.15, fx = narrow && !end ? table(LOOK, f) : 672; const ox = clamp(vw / 2 - fx * s, vw - FW * s + 6, -6), oy = (vh - FH * s) / 2;
   if (T > nextFlash) { flash = 1; nextFlash = T + 7 + Math.random() * 9; } flash *= Math.exp(-5 * dt); if (flash > .15 && Math.random() < .07) flash = 1;
@@ -42,16 +45,17 @@ function tick(dt) {
   // Screens and prints, held to the film by tracked corners
   const sway = calm ? 0 : 1, dx = -(Math.sin(T * .31) * .0012 * sway + mx * .0045 * sway) * FW * s, dy = -(Math.cos(T * .23) * .001 * sway + my * .0045 * sway) * FH * s; const toView = q => q.map((v, i) => i & 1 ? v * s + oy + dy : v * s + ox + dx);
   for (const k in scr) { const [el, w, h, from] = scr[k], t = track[k], e = t.s + t.q.length - 1, vis = !end && f > from && f < e; el.style.visibility = vis ? 'visible' : 'hidden'; if (!vis) continue; const q = quadAt(k, f), paper = k === 'P' || k === 'R'; let o = paper ? ss(from, from + 7, f) * .96 : ss(from, from + 7, f); if (!paper && f < from + 5 && !calm) o *= .55 + .45 * Math.sin(T * 60); el.style.opacity = o; pinTo(el, w, h, toView(q)); if (!paper) glow(q, k === 'A' ? 210 : 260, o * .8, k === 'A' ? [.34, .62, .72] : [.62, .52, .36]); }
-  const mOn = ss(232, 246, f); const dv = !end && f > 231 && y < top.inside + vh; desk.style.visibility = dv || y >= top.inside - 1 ? 'visible' : 'hidden';
-  if (y >= top.inside - 1) { if (!desk.classList.contains('set')) { desk.classList.add('set'); desk.style.opacity = 1; desk.style.setProperty('--on', 1); desk.style.setProperty('--gl', 0); } }
+  const mOn = ss(232, 246, f); const dv = !end && f > 231 && y < top.inside + vh * 1.6; desk.style.visibility = dv || y >= top.inside - 1 ? 'visible' : 'hidden';
+  if (y >= top.inside - 1) { const o = hall ? 1 - ss(.18, .55, into) : 1; desk.style.opacity = o; desk.style.visibility = o > .01 ? 'visible' : 'hidden'; desk.style.pointerEvents = o > .7 ? '' : 'none'; }
+  if (y >= top.inside - 1) { if (!desk.classList.contains('set')) { desk.classList.add('set'); desk.style.setProperty('--on', 1); desk.style.setProperty('--gl', 0); } }
   else { if (desk.classList.contains('set')) { desk.classList.remove('set'); } if (dv) { const L = (vw - V.w) / 2, O = (vh - V.h) / 2, full = [L, O, L + V.w, O, L + V.w, O + V.h, L, O + V.h], u = ss(338, 360, f), q = quadAt('M', f); pinTo(desk, V.w, V.h, toView(q).map((v, i) => mix(v, full[i], u))); desk.style.opacity = ss(232, 240, f); desk.style.setProperty('--on', mOn); desk.style.setProperty('--gl', 1 - u); glow(q, 190 + (f - 232) * 2.2, mOn * .7, [.55, .68, .76]); } }
   caps.forEach((c, i) => { const vis = !end && f > c.a - 9 && f < c.b + 9 && y < top.inside; const o = vis ? Math.min(ss(c.a - 9, c.a, f), 1 - ss(c.b, c.b + 9, f)) : 0; c.el.style.visibility = o > .01 ? 'visible' : 'hidden'; c.el.style.opacity = o; c.el.style.transform = `translate3d(0,${calm ? 0 : i === 0 ? -(1 - o) * 40 : (f < (c.a + c.b) / 2 ? 1 : -1) * (1 - o) * 46}px,0)`; });
   $('.hero h1').style.setProperty('--w', (calm ? 100 : mix(62, vw < 820 ? 100 : 118, ss(.9, 2.6, born ? T - born : 0)) - clamp(f / 30) * 40) + '%');
-  const covered = hidden && y < top.contact - vh; canvas.style.visibility = covered ? 'hidden' : 'visible';
+  const hp = hallTick(y, into, dt), covered = hidden && y < top.contact - vh * 1.02; canvas.style.visibility = covered ? 'hidden' : 'visible';
   if (stage && !covered) { const ok = stage.draw({ frame: f, T: calm ? 0 : T, rain: calm ? 0 : 1 - ss(70, 128, f), inside: calm ? 0 : ss(120, 175, f), power: on, flash: calm ? 0 : flash, still: sway, vw, vh, S: s, ox, oy, mx, my, glows: glows.slice(0, 4) }); if (ok && !born && stage.loaded > .07) { born = T; document.body.classList.add('ready'); } }
   if (!stage && !born) { born = T; document.body.classList.add('ready'); }
-  agentTick(y); skillsTick(); if (!end && f > 150 && f < 260) panelsTick(dt); if (dv && !typed && f > 246) autoType(); chart.tick(dt);
-  const near = y > top.agent - 60 && y < top.contact - 60; if (tick.bar !== near) { tick.bar = near; $('#bar').classList.toggle('on', near); }
+  skillsTick(); if (!end && f > 150 && f < 260) panelsTick(dt); if (dv && !typed && f > 246) autoType(); soundTick(end ? f : hidden ? 300 : f);
+  const near = y > top.skills - 80 && y < top.contact - 60; if (tick.bar !== near) { tick.bar = near; $('#bar').classList.toggle('on', near); }
 }
 
 /* Wall panels: small, busy, believable */
@@ -71,34 +75,33 @@ q.addEventListener('focus', () => { touched = true; setTimeout(() => q.select())
 q.addEventListener('input', () => { touched = true; clearTimeout(deb); deb = setTimeout(search, 120); }); $$('.tries button').forEach(b => b.onclick = () => { touched = true; q.value = b.textContent; search(); });
 function autoType() { typed = true; const w = 'priya.n3@globex.example'; if (calm) { q.value = w; return search(); } let i = 0; const go = () => { if (touched) return; q.value = w.slice(0, ++i); if (i % 4 === 0 || i === w.length) search(); if (i < w.length) setTimeout(go, 70 + Math.random() * 70); }; setTimeout(go, 500); }
 
-/* The landing page that assembles itself */
-const rig = $('.rig'), ly = $$('.ly'), li = $$('.steps li');
-function agentTick(y) { if (y < top.agent - vh || y > top.agent + top.agentH) return; const p = clamp((y - top.agent + vh * .35) / (top.agentH - vh * .75)), n = clamp((y - top.agent) / (top.agentH - vh)), e = ss(.12, .86, p); if (calm) { li.forEach(l => { l.classList.add('on'); l.style.setProperty('--p', 1); }); return; }
-  li.forEach((l, i) => { const k = clamp(n * 4.15 - i); l.classList.toggle('on', innerWidth < 821 ? i === Math.min(3, Math.floor(n * 4)) : k > 0 || i === 0); l.style.setProperty('--p', k); });
-  rig.style.transform = `rotateX(${mix(58, 4, e) - my * 3}deg) rotateY(${mix(0, -9, e) + mx * 4}deg) rotateZ(${mix(-38, 0, e)}deg) scale(${mix(.72, 1, e)})`;
-  ly.forEach((l, i) => { const a = i / 5 * .5, k = ss(a, a + .5, p), wob = (1 - k) * Math.sin(T * .9 + i) * 8; l.style.transform = `translate3d(${(1 - k) * (i - 2) * 26}px,${(1 - k) * (i - 2) * -14 + (1 - e) * 60}px,${mix(i * 92 + 20 + wob, i * 7, k)}px)`; l.style.opacity = i === 4 ? ss(.82, .95, k) : 1; }); }
+/* The 3D hall */
+const labels = $('#labels'), MON = ['July', 'August', 'September', 'October', 'November', 'December'], COLS = ['#ffc27a', '#7fd0e6', '#a5d79f'], mEl = MON.map(m => { const e = document.createElement('span'); e.textContent = m; labels.append(e); return e; }), vEl = COLS.map(c => { const e = document.createElement('b'); e.style.setProperty('--c', c); labels.append(e); return e; });
+let hpS = 0;
+function hallTick(y, into, dt) {
+  if (!hall) return 0; const start = top.inside + vh * .3, end = top.skills - vh, goal = y < end ? clamp((y - start) / (end - start)) : 1 + .25 * clamp((y - end) / (top.contact - end)); if (Math.abs(goal - hpS) > .3) hpS = goal; hpS = calm ? goal : hpS + (goal - hpS) * (1 - Math.exp(-9 * dt));
+  const o = 1 - ss(-.95, -.25, (y - top.contact) / vh), vis = into > 0 && o > .005; hallCv.style.visibility = vis ? 'visible' : 'hidden'; hallCv.style.opacity = o; const p = hpS;
+  hcaps.forEach(c => { const k = vis ? Math.min(ss(c.a - .018, c.a, p), 1 - ss(c.b, c.b + .018, p)) : 0; c.el.style.visibility = k > .01 ? 'visible' : 'hidden'; c.el.style.opacity = k; c.el.style.transform = `translate3d(${calm ? 0 : (p < (c.a + c.b) / 2 ? -1 : 1) * (1 - k) * -40}px,0,0)`; });
+  if (!vis) return p; hall.draw({ p, T, dt, mx, my, flash: calm ? 0 : flash, dim: 1 - .55 * ss(1, 1.06, p) });
+  const l = ss(.485, .51, p) * (1 - ss(.605, .625, p)); labels.style.opacity = l; if (l > .01) { mEl.forEach((e, j) => { const [X, Y] = hall.monthPoint(j); e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-50%)`; e.style.color = hall.st.hover === j ? '#fff' : '#b9bdbb'; }); const j = hall.st.hover; vEl.forEach((e, i) => { const s = j >= 0 && hall.st.on[i]; e.style.opacity = s ? 1 : 0; if (s) { const [X, Y] = hall.chartPoint(i, j); e.textContent = hall.DATA[hall.st.meas][i][j] + '%'; e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(14px,-120%)`; } }); }
+  return p;
+}
+addEventListener('pointermove', e => { if (hall && hpS > .48 && hpS < .625) hall.st.hover = hall.pick(e.clientX, e.clientY); else if (hall) hall.st.hover = -1; }, { passive: true });
+addEventListener('pointerdown', e => { if (hall && e.pointerType !== 'mouse' && hpS > .48 && hpS < .625 && !e.target.closest('button')) hall.st.hover = hall.pick(e.clientX, e.clientY); }, { passive: true });
+['Mailchimp', 'Benchmark', 'Brevo'].forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; b.style.setProperty('--c', COLS[i]); b.setAttribute('aria-pressed', 'true'); b.onclick = () => { const on = hall.st.on; if (on[i] && on[0] + on[1] + on[2] === 1) return; on[i] ^= 1; b.setAttribute('aria-pressed', String(!!on[i])); }; $('#plat').append(b); });
+['Open rate', 'Click rate', 'Bounce rate'].forEach((k, i) => { const b = document.createElement('button'); b.textContent = k; b.setAttribute('aria-pressed', String(!i)); b.onclick = () => { hall.st.meas = k; $$('#meas button').forEach(e => e.setAttribute('aria-pressed', String(e === b))); }; $('#meas').append(b); });
+
+/* Rain you can hear, made in the browser. Muffled once you are inside. */
+let au = null; const snd = $('#snd');
+snd.onclick = () => { if (!au) { const c = new AudioContext(), n = c.sampleRate * 4, buf = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = .997 * b0 + w * .029; b1 = .963 * b1 + w * .075; b2 = .57 * b2 + w * .25; d[i] = (b0 + b1 + b2 + w * .1) * .5 + (Math.random() < .0009 ? (Math.random() - .5) * .9 : 0); } } const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 6000; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(c.destination); s.start(); au = { c, f, g, buf, on: false }; } au.on = !au.on; if (au.on) au.c.resume(); snd.textContent = au.on ? 'Sound on' : 'Sound off'; snd.setAttribute('aria-pressed', String(au.on)); };
+let boom = 0; function soundTick(f) { if (!au) return; const i = ss(70, 135, f), t = au.c.currentTime; au.g.gain.setTargetAtTime(au.on ? mix(.5, .3, i) : 0, t, .3); au.f.frequency.setTargetAtTime(mix(7000, 520, i), t, .25); if (au.on && flash > .9 && T > boom) { boom = T + 6; const s = au.c.createBufferSource(), l = au.c.createBiquadFilter(), g = au.c.createGain(), w = t + .7 + Math.random(); s.buffer = au.buf; s.playbackRate.value = .35; l.type = 'lowpass'; l.frequency.value = 150; g.gain.setValueAtTime(0, w); g.gain.linearRampToValueAtTime(1.5, w + .12); g.gain.exponentialRampToValueAtTime(.001, w + 4); s.connect(l).connect(g).connect(au.c.destination); s.start(w); s.stop(w + 4.2); } }
+document.addEventListener('visibilitychange', () => { if (au) document.hidden ? au.c.suspend() : au.on && au.c.resume(); });
 
 /* Skills light up as they are read */
 const bs = $$('.lead'); function skillsTick() { for (const b of bs) { const r = b.getBoundingClientRect(); if (r.bottom < 0 || r.top > vh) continue; b.style.setProperty('--k', calm ? 1 : ss(.95, .6, r.top / vh)); } }
 
-/* Dashboard */
-const chart = (() => {
-  const c = $('#chart'), x = c.getContext('2d'), tip = $('#tip'), months = ['July', 'August', 'September', 'October', 'November', 'December'], P = [['Mailchimp', '#ffc27a'], ['Benchmark', '#7fd0e6'], ['Brevo', '#8fbf8a']], M = { 'Open rate': [[31, 34, 33, 38, 37, 41], [26, 25, 29, 31, 30, 35], [22, 27, 24, 28, 33, 32]], 'Click rate': [[4.1, 5.2, 4.8, 6.9, 6.4, 8.2], [3.2, 3.6, 4.4, 4.1, 5.3, 5.9], [2.6, 3.9, 3.1, 4.8, 4.6, 6.6]], 'Bounce rate': [[3.4, 2.9, 2.6, 2.1, 1.9, 1.4], [4.2, 3.9, 3.1, 3.3, 2.5, 2.2], [3.8, 4.4, 3.6, 2.7, 2.9, 2.0]] };
-  let meas = 'Open rate', on = [1, 1, 1], cur = M[meas].map(r => [...r]), al = [1, 1, 1], max = 45, grow = 0, w, h, hov = -1, live = false, dirty = true;
-  P.forEach(([n, col], i) => { const b = document.createElement('button'); b.textContent = n; b.style.setProperty('--c', col); b.setAttribute('aria-pressed', 'true'); b.onclick = () => { if (on[i] && on.reduce((a, b) => a + b) === 1) return; on[i] ^= 1; b.setAttribute('aria-pressed', String(!!on[i])); dirty = true; }; $('#plat').append(b); });
-  Object.keys(M).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.setAttribute('aria-pressed', String(k === meas)); b.onclick = () => { meas = k; $$('#meas button').forEach(e => e.setAttribute('aria-pressed', String(e === b))); dirty = true; }; $('#meas').append(b); });
-  new IntersectionObserver(e => { live = e[0].isIntersecting; if (live) dirty = true; }, { threshold: .25 }).observe(c);
-  const L = 44, R = 16, TT = 20, B = 34, X = i => L + (w - L - R) * i / 5, Y = v => TT + (h - TT - B) * (1 - v / max);
-  c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); hov = clamp(Math.round((e.clientX - r.left - L) / ((w - L - R) / 5)), 0, 5); dirty = true; tip.hidden = false; tip.innerHTML = `<b>${months[hov]}</b>` + P.map(([n], i) => on[i] ? `<div>${n} ${M[meas][i][hov]}%</div>` : '').join(''); tip.style.left = clamp(X(hov) + 14, 0, w - tip.offsetWidth) + 'px'; }); c.addEventListener('pointerleave', () => { hov = -1; tip.hidden = true; dirty = true; });
-  const o = { size() { w = c.clientWidth; h = c.clientHeight; const d = Math.min(devicePixelRatio, 2); c.width = w * d; c.height = h * d; x.setTransform(d, 0, 0, d, 0, 0); dirty = true; },
-    tick(dt) { if (!live || !dirty) return; const k = calm ? 1 : 1 - Math.exp(-6 * dt), goal = Math.max(...M[meas].filter((_, i) => on[i]).flat()) * 1.12; let mv = Math.abs(goal - max); max += (goal - max) * k; grow = calm ? 1 : Math.min(1, grow + dt / 1.7); M[meas].forEach((r, i) => { r.forEach((v, j) => { mv += Math.abs(v - cur[i][j]); cur[i][j] += (v - cur[i][j]) * k; }); mv += Math.abs(on[i] - al[i]); al[i] += (on[i] - al[i]) * k; });
-      x.clearRect(0, 0, w, h); x.font = '14px Archivo'; x.textBaseline = 'middle'; const st = max > 20 ? 10 : max > 6 ? 2 : 1; for (let v = 0; v <= max; v += st) { x.fillStyle = '#ffffff1a'; x.fillRect(L, Y(v), w - L - R, 1); x.fillStyle = '#93a0a5'; x.textAlign = 'right'; x.fillText(v + '%', L - 10, Y(v)); } months.forEach((m, i) => { x.textAlign = i === 0 ? 'left' : i === 5 ? 'right' : 'center'; x.fillStyle = i === hov ? '#eceae6' : '#93a0a5'; x.fillText(w < 560 ? m.slice(0, 3) : m, X(i), h - 10); }); if (hov >= 0) { x.fillStyle = '#ffffff40'; x.fillRect(X(hov), TT, 1, h - TT - B); }
-      const e = 1 - (1 - grow) ** 3; x.save(); x.beginPath(); x.rect(0, 0, L + (w - L) * e + 1, h); x.clip(); cur.forEach((r, i) => { if (al[i] < .02) return; const path = () => { x.beginPath(); x.moveTo(X(0), Y(r[0])); for (let j = 1; j < 6; j++) { const m = (X(j - 1) + X(j)) / 2; x.bezierCurveTo(m, Y(r[j - 1]), m, Y(r[j]), X(j), Y(r[j])); } }; x.globalAlpha = al[i] * .16; path(); x.lineTo(X(5), h - B); x.lineTo(X(0), h - B); const g = x.createLinearGradient(0, TT, 0, h - B); g.addColorStop(0, P[i][1]); g.addColorStop(1, P[i][1] + '00'); x.fillStyle = g; x.fill(); x.globalAlpha = al[i]; path(); x.strokeStyle = P[i][1]; x.lineWidth = 3.5; x.stroke(); r.forEach((v, j) => { x.beginPath(); x.arc(X(j), Y(v), j === hov ? 7 : 4, 0, 7); x.fillStyle = P[i][1]; x.fill(); }); }); x.restore(); x.globalAlpha = 1; dirty = mv > .02 || grow < 1; } }; return o;
-})();
-$$('details').forEach(d => d.addEventListener('toggle', () => { if (d.open) $$('details').forEach(e => { if (e !== d) e.open = false; }); measure(); }));
-
 if (stage) stage.onProgress = v => $('#load i').style.setProperty('--v', clamp(v / .08));
-measure(); addEventListener('resize', measure); document.fonts.ready.then(measure); addEventListener('load', measure); (window.requestIdleCallback || setTimeout)(build);
+measure(); addEventListener('resize', measure); createHall(hallCv, { small, calm }).then(h => { hall = h; measure(); hall.draw({ p: 0, T: 0, dt: .016, mx: 0, my: 0, flash: 0, dim: 1 }); }, e => { console.error(e); document.body.classList.add('nohall'); measure(); }); document.fonts.ready.then(measure); addEventListener('load', measure); (window.requestIdleCallback || setTimeout)(build);
 let last = performance.now(), n = 0, acc = 0, slow = 0;
-requestAnimationFrame(function loop(t) { const raw = (t - last) / 1000; last = t; lenis?.raf(t); if (!document.hidden) tick(Math.min(raw, .05)); n++; acc += raw; if (acc > 1.5) { const fps = n / acc; if (born && fps < 40 && fps > 8 && Q > .6) { if (++slow > 1) { Q = Math.max(.6, Q - .2); slow = 0; stage?.resize(vw, vh, Q); } } else slow = 0; n = acc = 0; } requestAnimationFrame(loop); });
-if (/^(localhost|127\.)/.test(location.hostname)) window.__site = { tick, stage: () => stage, get frame() { return frame; }, set frame(v) { frame = v; }, get Q() { return Q; }, set Q(v) { Q = v; measure(); }, get top() { return top; }, WALK, gpu };
+requestAnimationFrame(function loop(t) { const raw = (t - last) / 1000; last = t; lenis?.raf(t); if (!document.hidden) tick(Math.min(raw, .05)); n++; acc += raw; if (acc > 1.5) { const fps = n / acc; if (born && fps < 40 && fps > 8 && Q > .6) { if (++slow > 1) { slow = 0; if (hallCv.style.visibility === 'visible') { HQ = Math.max(.5, HQ - .12); hall.resize(vw, vh, HQ); } else { Q = Math.max(.6, Q - .2); stage?.resize(vw, vh, Q); } } } else slow = 0; n = acc = 0; } requestAnimationFrame(loop); });
+if (/^(localhost|127\.)/.test(location.hostname)) window.__site = { tick, stage: () => stage, get frame() { return frame; }, set frame(v) { frame = v; }, get Q() { return Q; }, set Q(v) { Q = v; measure(); }, get HQ() { return HQ; }, get p() { return hpS; }, get hall() { return hall; }, get top() { return top; }, WALK, gpu };
