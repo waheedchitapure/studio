@@ -4,7 +4,7 @@ const VERT = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv = p*.5+.5; gl_Position = vec4(p,0.,1.); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D A, B; uniform float mixAB, T, rain, inside, power, flash, still; uniform vec2 res, scale, off, px, mouse; uniform vec4 glow[4]; uniform vec3 glowC[4];
+uniform sampler2D A, B; uniform float mixAB, T, rain, inside, power, flash, still; uniform vec2 res, scale, off, px, mouse; uniform sampler2D N; uniform vec4 nm; uniform vec2 nOff; uniform vec4 glow[4]; uniform vec3 glowC[4];
 float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 h3(vec2 p){ return vec3(h1(p),h1(p+17.3),h1(p+41.7)); }
 float S(float a,float b,float t){ return smoothstep(a,b,t); }
@@ -29,6 +29,10 @@ void main(){
   c*=mix(1.,mix(.10,1.,power),clamp(warm*1.8+.15,0.,1.));                 // the studio lights
   vec2 a2=vec2(FWH);
   for(int i=0;i<4;i++){ if(glow[i].w<.01) continue; vec2 d=(f-glow[i].xy)*a2; float r=glow[i].z; float fall=1./(1.+dot(d,d)/(r*r)*6.); c+=(c*2.2+.012)*glowC[i]*fall*glow[i].w; }
+  if(nm.x>.003){ // big lettering: seen through the wet lens, mirrored in the wet ground
+    vec2 o=vec2(.5,nm.z), nb=vec2(-bend.x,bend.y)*.10, nq=(q-o)/nm.y+o-nOff+nb*mix(.0008,.011,smoothstep(.3,.85,wet))*smoothstep(.0035,.014,length(nb))/max(length(nb),1e-5); float base=nm.z, dn=q.y-nOff.y-base;
+    if(dn>-.02){ float d=max(dn,0.); float rp=sin(q.x*asp*90.+T*2.2+sin(q.y*140.-T*3.)*2.)*.0016+(h1(floor(q*vec2(500.,260.)))-.5)*.0022; float g=0.; for(int i=0;i<5;i++){ float k=float(i)-2.; g+=texture(N,vec2(nq.x+rp*(1.+d*20.)+k*.0008,2.*base-nq.y+k*(.004+d*.10))).r; } c+=vec3(.95,.86,.74)*g*.2*nm.x*exp(-d*7.)*.34*smoothstep(-.02,.01,dn)*(.35+dot(c,vec3(1.6)))*nm.w; }
+    float n=texture(N,nq).r*nm.x; vec3 lc=mix(vec3(.90,.92,.94),vec3(.98,.93,.86),smoothstep(base-.22,base,q.y))*(.93+flash*.25); c=mix(c,lc,n); }
   vec2 m=(uv-(mouse*vec2(.5,-.5)+.5))*vec2(asp,1.); c*=1.+.42*exp(-dot(m,m)*7.);              // a lamp in the visitor's hand
   if(rain>.01){ float k=streak(s,1.)*.5+streak(s*1.0+4.,1.7)*.32+streak(s+9.,2.8)*.2; c+=k*rain*vec3(.30,.35,.40)*(.35+flash*2.); c+=flash*rain*vec3(.24,.30,.40)*(.25+S(.35,1.,uv.y))*(1.-warm*.7); c+=wet*rain*.035; }
   if(inside>.01){ for(int i=0;i<3;i++){ float k=float(i); vec2 u=s*(5.+k*3.5)+vec2(sin(T*.09+k*2.)*.6+k*3.1,T*(.035+k*.012)); vec2 id=floor(u); vec3 n=h3(id+k*31.); vec2 w=fract(u)-.5-(n.xy-.5)*.7; float tw=.5+.5*sin(T*(.5+n.z)+n.x*30.); c+=step(.62,n.z)*S(.022+.02*k*.4,0.,length(w))*tw*inside*vec3(1.,.78,.5)*(.10+dot(c,vec3(.5))); } }
@@ -41,7 +45,7 @@ export function createStage(canvas, { small, calm }) {
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FRAG)); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P); gl.useProgram(P);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ['A', 'B', 'mixAB', 'T', 'rain', 'inside', 'power', 'flash', 'still', 'res', 'scale', 'off', 'px', 'mouse', 'glow', 'glowC']) U[n] = gl.getUniformLocation(P, n);
+  const U = {}; for (const n of ['A', 'B', 'mixAB', 'T', 'rain', 'inside', 'power', 'flash', 'still', 'res', 'scale', 'off', 'px', 'mouse', 'glow', 'glowC', 'N', 'nm', 'nOff']) U[n] = gl.getUniformLocation(P, n);
   const slots = [0, 1, 2].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([5, 7, 9])); return { t, f: -1, used: 0 }; });
 
   // Frames arrive coarse to fine, so the walk works long before everything is loaded.
@@ -53,11 +57,13 @@ export function createStage(canvas, { small, calm }) {
   const decode = i => { if (bmps.has(i) || pending.has(i) || !blobs.has(i) || pending.size > 5) return; pending.add(i); createImageBitmap(blobs.get(i)).then(b => { bmps.set(i, b); pending.delete(i); if (bmps.size > 34) { let w = -1, d = -1; for (const k of bmps.keys()) if (Math.abs(k - at) > d) { d = Math.abs(k - at); w = k; } bmps.get(w).close(); bmps.delete(w); } }, () => pending.delete(i)); };
   const near = i => { if (bmps.has(i)) return i; for (let d = 1; d < 40; d++) { if (bmps.has(i - d)) return i - d; if (bmps.has(i + d)) return i + d; } return -1; };
   const bind = (unit, i, keep) => { let s = slots.find(s => s.f === i); if (!s) { s = slots.filter(s => s !== keep).sort((a, b) => a.used - b.used)[0]; gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, s.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bmps.get(i)); s.f = i; } s.used = ++stamp; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, s.t); return s; };
-  gl.uniform1i(U.A, 0); gl.uniform1i(U.B, 1);
+  const words = [0, 1].map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0])); return t; });
+  gl.uniform1i(U.N, 3); gl.uniform1i(U.A, 0); gl.uniform1i(U.B, 1);
   const g4 = new Float32Array(16), g3 = new Float32Array(12); let dpr = 1, last = -1;
   return {
     set onProgress(f) { onProgress = f; }, get ready() { return bmps.size > 0; }, get loaded() { return blobs.size / total; },
     resize(w, h, q) { dpr = q; canvas.width = Math.round(w * q); canvas.height = Math.round(h * q); gl.viewport(0, 0, canvas.width, canvas.height); },
+    setWords(i, cv) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, words[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv); },
     draw(s) {
       const f = Math.max(0, Math.min(LAST, s.frame)); const dirn = f >= last ? 1 : -1; last = f; at = Math.round(f / step) * step;
       for (let k = 0; k < 9; k++) { decode(at + dirn * k * step); if (k < 4) decode(at - dirn * k * step); }
@@ -65,6 +71,7 @@ export function createStage(canvas, { small, calm }) {
       const sa = bind(0, a, null); bind(1, b, sa); gl.uniform1f(U.mixAB, a === lo && b !== a ? (f - lo) / step : 0);
       for (const n of ['T', 'rain', 'inside', 'power', 'flash', 'still']) gl.uniform1f(U[n], s[n]);
       gl.uniform2f(U.res, canvas.width, canvas.height); gl.uniform2f(U.scale, s.vw / s.S / FW, s.vh / s.S / FH); gl.uniform2f(U.off, -s.ox / s.S / FW, -s.oy / s.S / FH); gl.uniform2f(U.px, 1 / FW, 1 / FH); gl.uniform2f(U.mouse, calm ? 0 : s.mx, calm ? 0 : s.my);
+      const w = s.words; gl.uniform4f(U.nm, w ? w.a : 0, w ? w.s : 1, w ? w.base : 1, w ? w.wet : 0); if (w) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, words[w.i]); gl.uniform2f(U.nOff, 0, w.y); }
       g4.fill(0); s.glows.forEach((g, i) => { g4.set([g.x / FW, g.y / FH, g.r, g.a], i * 4); g3.set(g.c, i * 3); }); gl.uniform4fv(U.glow, g4); gl.uniform3fv(U.glowC, g3);
       gl.drawArrays(gl.TRIANGLES, 0, 3); return true;
     },

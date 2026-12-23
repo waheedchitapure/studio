@@ -1,3 +1,4 @@
+@font-face{font-family:Caveat;src:url(assets/caveat.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:Archivo;src:url(assets/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 /* Colours sampled from the film: night, monitor slate, paper, lamp, walnut */
 :root{--night:#07090b;--slate:#20282d;--slate2:#3d474e;--paper:#eceae6;--dim:#aab4b8;--lamp:#ffc27a;--walnut:#7a4422;--leaf:#8fbf8a;--stop:#ff7b63}
@@ -72,6 +73,9 @@ main{position:relative;z-index:3}
 #snd{padding:8px 0}#snd:hover{color:var(--lamp)}#snd[aria-pressed=true]{color:var(--lamp)}
 .over{position:relative;z-index:5;min-height:110vh;display:grid;align-items:center;text-shadow:0 1px 26px #000b}
 .nohall #hall{height:auto;background:var(--slate);padding:80px clamp(18px,6vw,100px);display:grid;gap:60px}.nohall .hcap{position:static;opacity:1!important;visibility:visible!important;width:auto;transform:none!important}.nohall .hcap::before,.nohall .ctl,.nohall #labels{display:none}.nohall .over{background:var(--slate)}
+.wet .hero h1,.wet .out h2{color:transparent;text-shadow:none}
+.hint{display:none}.in3d #skills{height:270vh;display:block}.in3d #skills .wrap{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+@media(hover:hover){.in3d .hint{display:block;position:sticky;top:calc(100vh - 62px);text-align:center;font-size:15px;font-weight:560;color:#12181b;text-shadow:none}}
 .sk{display:grid;gap:.9em}.lead{font-size:clamp(25px,3.7vw,56px);line-height:1.16;letter-spacing:-.018em;color:#a4a9a8;max-width:27em;text-wrap:pretty}.lead b{font-weight:520;color:color-mix(in srgb,var(--paper) calc(var(--k,0)*100%),#a4a9a8)}
 .me{display:grid;grid-template-columns:.8fr 1fr;gap:6vw;align-items:center}.me img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;filter:saturate(.85) contrast(1.04)}.me h2{margin-bottom:24px}.me p{max-width:52ch;margin-bottom:16px}
 #contact{height:230vh;position:relative}.out{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:18px;padding:0 clamp(18px,3vw,44px) clamp(26px,6vh,60px);text-shadow:0 1px 24px #000a}.out h2{font-size:clamp(50px,9.4vw,170px);line-height:.88;letter-spacing:-.036em}
